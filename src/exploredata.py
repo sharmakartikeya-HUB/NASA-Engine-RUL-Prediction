@@ -7,4 +7,4 @@ df = pd.read_csv(
 )
 
 print("Dataset shape:", df.shape)
-print(df.head())
+print("Dataset columns:", df.columns)
