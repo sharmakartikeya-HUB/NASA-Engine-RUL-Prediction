@@ -54,6 +54,9 @@ engine = model_df[model_df["engine_id"] == 1]
 # plt.title("Engine 1 - Sensor 2 trend")
 # plt.legend()
 # plt.show()
+
+
+
 sensor_cols = [
     col for col in model_df.columns
     if col.startswith("sensor_")
@@ -61,26 +64,96 @@ sensor_cols = [
 
 print(sensor_cols)
 print("Total sensors:", len(sensor_cols))
-fig, axes = plt.subplots(
-    5, 3,
-    figsize=(16, 22),
-    constrained_layout=True
+# `fig, axes = plt.subplots(
+#     5, 3,
+#     figsize=(16, 22),
+#     constrained_layout=True
+# )
+# for i, sensor in enumerate(sensor_cols):
+#     ax = axes[i // 3, i % 3]
+
+#     ax.plot(
+#         engine["cycle"],
+#         engine[sensor],
+#         alpha=0.3
+#     )
+
+#     ax.plot(
+#         engine["cycle"],
+#         engine[sensor].rolling(window=10).mean()
+#     )
+
+#     ax.set_title(sensor)
+#     ax.set_xlabel("Cycle")
+
+# plt.show()
+
+
+
+# Investigate sensor 6
+
+# print("\nUnique values of sensor 6:")
+# print(model_df["sensor_6"].value_counts())
+
+# Check variation across engines
+sensor6_variation = model_df.groupby("engine_id")["sensor_6"].nunique()
+
+# print("\nVariation across engines:")
+# print(sensor6_variation.value_counts())
+
+# Find engines where sensor 6 changes
+# print("\nEngines where sensor 6 changes:")
+# print(sensor6_variation[sensor6_variation > 1])
+
+# Compare sensor 6 across selected engines
+
+# plt.figure(figsize=(12, 6))
+
+# for engine_id in [2, 3, 4, 5, 7]:
+#     temp = model_df[model_df["engine_id"] == engine_id]
+
+#     plt.step(
+#         temp["cycle"],
+#         temp["sensor_6"],
+#         where="post",
+#         label=f"Engine {engine_id}"
+#     )
+
+# plt.xlabel("Cycle")
+# plt.ylabel("Sensor 6 reading")
+# plt.title("Sensor 6 variation across engines")
+# plt.legend()
+# plt.show()
+
+# sensor6_changes = (
+#     model_df.groupby("engine_id")["sensor_6"]
+#     .nunique()
+# )
+
+# print(sensor6_changes.value_counts())
+# for engine_id in [2, 3, 4, 5, 7]:
+#     temp = model_df[model_df["engine_id"] == engine_id]
+
+#     print(f"\nEngine {engine_id}")
+#     print(temp[temp["sensor_6"].diff() != 0][["cycle", "sensor_6"]])
+
+
+# print("Sensor 6 vs RUL correlation:",
+#       model_df["sensor_6"].corr(model_df["RUL"]))
+
+
+sensor_corr = model_df[sensor_cols].corrwith(model_df["RUL"])
+
+# print(sensor_corr.sort_values())
+
+sensor_corr.sort_values().plot(
+    kind="barh",
+    figsize=(10, 7),
+    title="Correlation of Sensors with RUL"
 )
-for i, sensor in enumerate(sensor_cols):
-    ax = axes[i // 3, i % 3]
 
-    ax.plot(
-        engine["cycle"],
-        engine[sensor],
-        alpha=0.3
-    )
-
-    ax.plot(
-        engine["cycle"],
-        engine[sensor].rolling(window=10).mean()
-    )
-
-    ax.set_title(sensor)
-    ax.set_xlabel("Cycle")
-
+plt.xlabel("Correlation with RUL")
+plt.ylabel("Sensors")
+plt.axvline(x=0, linestyle="--")
+plt.tight_layout()
 plt.show()
