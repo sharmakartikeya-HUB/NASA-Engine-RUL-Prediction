@@ -105,7 +105,7 @@
 # print("Sensor 6 vs RUL correlation:",
 #       model_df["sensor_6"].corr(model_df["RUL"]))
 
-sensor_corr = model_df[sensor_cols].corrwith(model_df["RUL"])
+# sensor_corr = model_df[sensor_cols].corrwith(model_df["RUL"])
 
 # print(sensor_corr.sort_values())
 
@@ -276,3 +276,32 @@ sensor_corr = model_df[sensor_cols].corrwith(model_df["RUL"])
 #     print("Maximum:", round(engine_corr.max(), 3))
 #     print("Negative correlations:", (engine_corr < 0).sum())
 #     print("Positive correlations:", (engine_corr > 0).sum())
+
+# sensor readings with rolling means
+# plt.figure(figsize=(12, 5))
+
+# plt.plot(
+#     engine["cycle"],
+#     engine["sensor_11"],
+#     label="Original Sensor 11",
+#     alpha=0.5
+# )
+# engine["sensor_11_mean_10"] = (
+#     engine["sensor_11"]
+#     .rolling(window=10, min_periods=1)
+#     .mean()
+# )
+
+# engine["sensor_11_std_10"] = (
+#     engine["sensor_11"]
+#     .rolling(window=10, min_periods=1)
+#     .std()
+#     .fillna(0)
+# )
+
+# print(engine[[
+#     "cycle",
+#     "sensor_11",
+#     "sensor_11_mean_10",
+#     "sensor_11_std_10"
+# ]].head(15))

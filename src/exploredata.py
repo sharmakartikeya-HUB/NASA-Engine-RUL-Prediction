@@ -300,16 +300,72 @@ remaining_sensors = [
     "sensor_17"
 ]
 
-for sensor in remaining_sensors:
+# for sensor in remaining_sensors:
 
-    engine_corr = model_df.groupby("engine_id").apply(
-        lambda x: x[sensor].corr(x["RUL"])
-    )
+#     engine_corr = model_df.groupby("engine_id").apply(
+#         lambda x: x[sensor].corr(x["RUL"])
+#     )
 
-    print(f"\n{sensor}")
-    print("Mean:", round(engine_corr.mean(), 3))
-    print("Std:", round(engine_corr.std(), 3))
-    print("Minimum:", round(engine_corr.min(), 3))
-    print("Maximum:", round(engine_corr.max(), 3))
-    print("Negative correlations:", (engine_corr < 0).sum())
-    print("Positive correlations:", (engine_corr > 0).sum())
+#     print(f"\n{sensor}")
+#     print("Mean:", round(engine_corr.mean(), 3))
+#     print("Std:", round(engine_corr.std(), 3))
+#     print("Minimum:", round(engine_corr.min(), 3))
+#     print("Maximum:", round(engine_corr.max(), 3))
+#     print("Negative correlations:", (engine_corr < 0).sum())
+#     print("Positive correlations:", (engine_corr > 0).sum())
+
+#  now we are entering feature engineering
+# rightnow we are getting rolling means and standard deviations
+engine = model_df[model_df["engine_id"] == 1].copy()
+
+engine["sensor_11_mean_10"] = (
+    engine["sensor_11"]
+    .rolling(window=10)
+    .mean()
+)
+
+engine["sensor_11_std_10"] = (
+    engine["sensor_11"]
+    .rolling(window=10)
+    .std()
+)
+
+print(
+    engine[
+        [
+            "cycle",
+            "sensor_11",
+            "sensor_11_mean_10",
+            "sensor_11_std_10"
+        ]
+    ].head(15)
+)
+
+# sensor readings with rolling means
+# plt.figure(figsize=(12, 5))
+
+# plt.plot(
+#     engine["cycle"],
+#     engine["sensor_11"],
+#     label="Original Sensor 11",
+#     alpha=0.5
+# )
+engine["sensor_11_mean_10"] = (
+    engine["sensor_11"]
+    .rolling(window=10, min_periods=1)
+    .mean()
+)
+
+engine["sensor_11_std_10"] = (
+    engine["sensor_11"]
+    .rolling(window=10, min_periods=1)
+    .std()
+    .fillna(0)
+)
+
+print(engine[[
+    "cycle",
+    "sensor_11",
+    "sensor_11_mean_10",
+    "sensor_11_std_10"
+]].head(15))
