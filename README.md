@@ -140,3 +140,112 @@ NASA-Engine-RUL-Prediction/
 The main objective is to understand how turbofan engine sensor measurements change over time and develop a machine learning model capable of estimating the remaining useful life of an engine.
 
 This project focuses on learning the complete machine learning workflow, from raw data exploration and feature engineering to model development and deployment.
+
+## Model Training and Evaluation
+
+### Train-Validation Split
+
+The training dataset was divided into training and validation sets using `GroupShuffleSplit` from Scikit-learn.
+
+Instead of randomly splitting individual rows, the data was split according to engine IDs. This ensures that the model is evaluated on completely unseen engines.
+
+- Training engines: 80
+- Validation engines: 20
+- Training samples: 16,561
+- Validation samples: 4,070
+- Input features: 48
+
+Engine IDs were excluded from the model's input features to prevent the model from learning engine-specific identifiers.
+
+### Machine Learning Model
+
+Random Forest Regressor was selected as the baseline model for predicting Remaining Useful Life (RUL).
+
+Model configuration:
+
+- `n_estimators = 100`
+- `random_state = 42`
+- `n_jobs = -1`
+
+Random Forest combines predictions from multiple decision trees and can capture complex, non-linear relationships between sensor readings and engine degradation.
+
+### Evaluation Metrics
+
+The model was evaluated using three regression metrics:
+
+- **Mean Absolute Error (MAE):** Measures the average absolute difference between actual and predicted RUL.
+- **Root Mean Squared Error (RMSE):** Penalizes larger prediction errors more heavily.
+- **R² Score:** Measures how well the model explains the variation in RUL.
+
+### Experiment 1: Random Forest without RUL Capping
+
+The first model was trained using the original RUL values calculated directly from the engine's maximum operating cycle.
+
+```python
+df["RUL"] = df["max_cycle"] - df["cycle"]
+```
+
+Validation results:
+
+| Metric | Score |
+|---|---:|
+| MAE | 24.1171 |
+| RMSE | 32.8744 |
+| R² Score | 0.7493 |
+
+The model captured engine degradation patterns reasonably well but showed larger prediction errors for engines with high remaining useful life.
+
+### Experiment 2: Random Forest with RUL Capping
+
+A second experiment was conducted by capping the maximum RUL value at 125 cycles.
+
+```python
+df["RUL"] = (df["max_cycle"] - df["cycle"]).clip(upper=125)
+```
+
+This approach treats engines with more than 125 cycles of remaining life as having an RUL of 125 cycles, allowing the model to focus on degradation during the later stages of engine operation.
+
+Validation results:
+
+| Metric | Score |
+|---|---:|
+| MAE | 10.1809 |
+| RMSE | 15.3598 |
+| R² Score | 0.8644 |
+
+### Model Performance Comparison
+
+| Metric | Without RUL Capping | With RUL Capping |
+|---|---:|---:|
+| MAE | 24.1171 | 10.1809 |
+| RMSE | 32.8744 | 15.3598 |
+| R² Score | 0.7493 | 0.8644 |
+
+Both experiments used the same engine-wise training and validation split.
+
+The capped RUL experiment achieved lower validation errors and a higher R² score. However, the target variable changed between experiments, so the metrics are not directly comparable as measurements of exact lifetime prediction.
+
+### Prediction Visualization
+
+An Actual vs. Predicted RUL scatter plot was generated using Matplotlib to analyze model performance.
+
+The diagonal reference line represents perfect predictions. Observations closer to this line indicate smaller prediction errors.
+
+The capped model demonstrated relatively accurate predictions near engine failure, although prediction errors remained noticeable for some engines with higher RUL values.
+
+### Current Project Status
+
+- [x] Data loading and inspection
+- [x] Exploratory data analysis
+- [x] Data preprocessing
+- [x] Sensor selection
+- [x] Rolling mean and standard deviation feature engineering
+- [x] Engine-wise train-validation splitting
+- [x] Random Forest baseline training
+- [x] Model evaluation and visualization
+- [x] RUL capping experiment
+- [ ] Feature importance analysis
+- [ ] Model hyperparameter tuning
+- [ ] Evaluation on NASA's official test dataset
+- [ ] Model serialization
+- [ ] Streamlit deployment

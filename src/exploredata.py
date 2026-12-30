@@ -1,5 +1,6 @@
 import pandas as pd
 import matplotlib.pyplot as plt
+from sklearn.model_selection import GroupShuffleSplit
 df = pd.read_csv(
     "data/raw/train_FD001.txt",
     sep=r"\s+",
@@ -19,8 +20,8 @@ df.columns = columns
 df["max_cycle"] = df.groupby("engine_id")["cycle"].transform("max")
 
 # Calculate Remaining Useful Life
-df["RUL"] = df["max_cycle"] - df["cycle"]
-
+# df["RUL"] = df["max_cycle"] - df["cycle"]
+df["RUL"] = (df["max_cycle"] - df["cycle"]).clip(upper=125)
 # Remove temporary max_cycle column
 df.drop(columns=["max_cycle"], inplace=True)
 
@@ -29,41 +30,13 @@ constant_cols = df.columns[df.nunique() == 1]
 
 # Create cleaned DataFrame
 model_df = df.drop(columns=constant_cols)
-
-# from here use of matplotlib is started
-
-engine = model_df[model_df["engine_id"] == 1]
-# plt.figure(figsize=(10, 5))
-
-# plt.plot(
-#     engine["cycle"],
-#     engine["sensor_2"],
-#     alpha=0.4,
-#     label="Original readings"
-# )
-
-# plt.plot(
-#     engine["cycle"],
-#     engine["sensor_2"].rolling(window=10).mean(),
-#     linewidth=2,
-#     label="10-cycle rolling average"
-# )
-
-# plt.xlabel("Cycle")
-# plt.ylabel("Sensor 2 reading")
-# plt.title("Engine 1 - Sensor 2 trend")
-# plt.legend()
-# plt.show()
-
-
-
 sensor_cols = [
     col for col in model_df.columns
     if col.startswith("sensor_")
 ]
 
-print(sensor_cols)
-print("Total sensors:", len(sensor_cols))
+# print(sensor_cols)
+# print("Total sensors:", len(sensor_cols))
 # `fig, axes = plt.subplots(
 #     5, 3,
 #     figsize=(16, 22),
@@ -87,37 +60,6 @@ print("Total sensors:", len(sensor_cols))
 #     ax.set_xlabel("Cycle")
 
 # plt.show()
-
-
-
-# Investigate sensor 6
-
-# print("\nUnique values of sensor 6:")
-# print(model_df["sensor_6"].value_counts())
-
-# Check variation across engines
-sensor6_variation = model_df.groupby("engine_id")["sensor_6"].nunique()
-
-# print("\nVariation across engines:")
-# print(sensor6_variation.value_counts())
-
-# Find engines where sensor 6 changes
-# print("\nEngines where sensor 6 changes:")
-# print(sensor6_variation[sensor6_variation > 1])
-
-# Compare sensor 6 across selected engines
-
-# plt.figure(figsize=(12, 6))
-
-# for engine_id in [2, 3, 4, 5, 7]:
-#     temp = model_df[model_df["engine_id"] == engine_id]
-
-#     plt.step(
-#         temp["cycle"],
-#         temp["sensor_6"],
-#         where="post",
-#         label=f"Engine {engine_id}"
-#     )
 
 # plt.xlabel("Cycle")
 # plt.ylabel("Sensor 6 reading")
@@ -317,30 +259,6 @@ remaining_sensors = [
 #  now we are entering feature engineering
 # rightnow we are getting rolling means and standard deviations
 engine = model_df[model_df["engine_id"] == 1].copy()
-
-engine["sensor_11_mean_10"] = (
-    engine["sensor_11"]
-    .rolling(window=10)
-    .mean()
-)
-
-engine["sensor_11_std_10"] = (
-    engine["sensor_11"]
-    .rolling(window=10)
-    .std()
-)
-
-print(
-    engine[
-        [
-            "cycle",
-            "sensor_11",
-            "sensor_11_mean_10",
-            "sensor_11_std_10"
-        ]
-    ].head(15)
-)
-
 # sensor readings with rolling means
 # plt.figure(figsize=(12, 5))
 
@@ -350,22 +268,169 @@ print(
 #     label="Original Sensor 11",
 #     alpha=0.5
 # )
-engine["sensor_11_mean_10"] = (
-    engine["sensor_11"]
-    .rolling(window=10, min_periods=1)
-    .mean()
+# engine["sensor_11_mean_10"] = (
+#     engine["sensor_11"]
+#     .rolling(window=10, min_periods=1)
+#     .mean()
+# )
+
+# engine["sensor_11_std_10"] = (
+#     engine["sensor_11"]
+#     .rolling(window=10, min_periods=1)
+#     .std()
+#     .fillna(0)
+# )
+
+# print(engine[[
+#     "cycle",
+#     "sensor_11",
+#     "sensor_11_mean_10",
+#     "sensor_11_std_10"
+# ]].head(15))
+
+# to check if the engines are are sorted by engine_id and cycle or not
+# print(model_df[["engine_id", "cycle"]].head(10))
+# print(model_df[["engine_id", "cycle"]].tail(10))
+
+# print(
+#     model_df[model_df["engine_id"] == 2][
+#         ["engine_id", "cycle"]
+#     ].head(5)
+# )
+
+# Create rolling features for all 15 sensors
+# Previously, you created 2 new features for only Sensor 11 of Engine 1.
+
+# Now we will create them for every sensor and every engine.
+feature_df = model_df.copy()
+
+for sensor in sensor_cols:
+
+    feature_df[f"{sensor}_mean_10"] = (
+        feature_df.groupby("engine_id")[sensor]
+        .transform(
+            lambda x: x.rolling(
+                window=10,
+                min_periods=1
+            ).mean()
+        )
+    )
+
+    feature_df[f"{sensor}_std_10"] = (
+        feature_df.groupby("engine_id")[sensor]
+        .transform(
+            lambda x: x.rolling(
+                window=10,
+                min_periods=1
+            ).std()
+        )
+        .fillna(0)
+    )
+
+# print(feature_df.shape)
+# print(feature_df.isnull().sum().sum())
+
+# print(
+#     feature_df[feature_df["engine_id"] == 2][
+#         [
+#             "engine_id",
+#             "cycle",
+#             "sensor_11",
+#             "sensor_11_mean_10",
+#             "sensor_11_std_10"
+#         ]
+#     ].head(12)
+# )
+
+# print(
+#     feature_df[feature_df["engine_id"] == 2][
+#         [
+#             "engine_id",
+#             "cycle",
+#             "sensor_11",
+#             "sensor_11_mean_10",
+#             "sensor_11_std_10"
+#         ]
+#     ].head(12)
+# )
+
+X = feature_df.drop(columns=["engine_id", "RUL"])
+y = feature_df["RUL"]
+
+splitter = GroupShuffleSplit(
+    n_splits=1,
+    test_size=0.2,
+    random_state=42
 )
 
-engine["sensor_11_std_10"] = (
-    engine["sensor_11"]
-    .rolling(window=10, min_periods=1)
-    .std()
-    .fillna(0)
+train_idx, val_idx = next(
+    splitter.split(
+        X,
+        y,
+        groups=feature_df["engine_id"]
+    )
 )
 
-print(engine[[
-    "cycle",
-    "sensor_11",
-    "sensor_11_mean_10",
-    "sensor_11_std_10"
-]].head(15))
+X_train = X.iloc[train_idx]
+X_val = X.iloc[val_idx]
+
+y_train = y.iloc[train_idx]
+y_val = y.iloc[val_idx]
+
+print("Training shape:", X_train.shape)
+print("Validation shape:", X_val.shape)
+
+print(
+    "Training engines:",
+    feature_df.iloc[train_idx]["engine_id"].nunique()
+)
+
+print(
+    "Validation engines:",
+    feature_df.iloc[val_idx]["engine_id"].nunique()
+)
+
+# from here we start training the model using Random Forest Regressor
+
+from sklearn.ensemble import RandomForestRegressor
+
+model = RandomForestRegressor(
+    n_estimators=100,
+    random_state=42,
+    n_jobs=-1
+)
+
+model.fit(X_train, y_train)
+
+print("Random Forest training completed!")
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+import numpy as np
+
+# Predict RUL for validation engines
+y_pred = model.predict(X_val)
+
+# Calculate evaluation metrics
+mae = mean_absolute_error(y_val, y_pred)
+rmse = np.sqrt(mean_squared_error(y_val, y_pred))
+r2 = r2_score(y_val, y_pred)
+
+print("MAE:", mae)
+print("RMSE:", rmse)
+print("R2 Score:", r2)
+
+plt.figure(figsize=(8, 6))
+
+plt.scatter(y_val, y_pred, alpha=0.3)
+
+plt.plot(
+    [y_val.min(), y_val.max()],
+    [y_val.min(), y_val.max()],
+    color="red",
+    linestyle="--"
+)
+
+plt.xlabel("Actual RUL")
+plt.ylabel("Predicted RUL")
+plt.title("Actual vs Predicted RUL - Random Forest")
+
+plt.show()

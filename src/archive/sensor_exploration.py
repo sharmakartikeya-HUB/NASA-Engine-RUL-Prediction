@@ -305,3 +305,92 @@
 #     "sensor_11_mean_10",
 #     "sensor_11_std_10"
 # ]].head(15))
+
+# Now we will create them for every sensor and every engine.
+# feature_df = model_df.copy()
+
+# for sensor in sensor_cols:
+
+#     feature_df[f"{sensor}_mean_10"] = (
+#         feature_df.groupby("engine_id")[sensor]
+#         .transform(
+#             lambda x: x.rolling(
+#                 window=10,
+#                 min_periods=1
+#             ).mean()
+#         )
+#     )
+
+#     feature_df[f"{sensor}_std_10"] = (
+#         feature_df.groupby("engine_id")[sensor]
+#         .transform(
+#             lambda x: x.rolling(
+#                 window=10,
+#                 min_periods=1
+#             ).std()
+#         )
+#         .fillna(0)
+#     )
+
+# print(feature_df.shape)
+# print(feature_df.isnull().sum().sum())
+
+# print(
+#     feature_df[feature_df["engine_id"] == 2][
+#         [
+#             "engine_id",
+#             "cycle",
+#             "sensor_11",
+#             "sensor_11_mean_10",
+#             "sensor_11_std_10"
+#         ]
+#     ].head(12)
+# )
+
+# print(
+#     feature_df[feature_df["engine_id"] == 2][
+#         [
+#             "engine_id",
+#             "cycle",
+#             "sensor_11",
+#             "sensor_11_mean_10",
+#             "sensor_11_std_10"
+#         ]
+#     ].head(12)
+# )
+
+# X = feature_df.drop(columns=["engine_id", "RUL"])
+# y = feature_df["RUL"]
+
+# splitter = GroupShuffleSplit(
+#     n_splits=1,
+#     test_size=0.2,
+#     random_state=42
+# )
+
+# train_idx, val_idx = next(
+#     splitter.split(
+#         X,
+#         y,
+#         groups=feature_df["engine_id"]
+#     )
+# )
+
+# X_train = X.iloc[train_idx]
+# X_val = X.iloc[val_idx]
+
+# y_train = y.iloc[train_idx]
+# y_val = y.iloc[val_idx]
+
+# print("Training shape:", X_train.shape)
+# print("Validation shape:", X_val.shape)
+
+# print(
+#     "Training engines:",
+#     feature_df.iloc[train_idx]["engine_id"].nunique()
+# )
+
+# print(
+#     "Validation engines:",
+#     feature_df.iloc[val_idx]["engine_id"].nunique()
+# )
