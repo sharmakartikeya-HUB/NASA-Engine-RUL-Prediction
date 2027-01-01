@@ -514,54 +514,203 @@ from sklearn.inspection import permutation_importance
 # plt.tight_layout()
 # plt.show()
 
-param_grid = {
-    "n_estimators": [100, 200, 300],
-    "max_depth": [10, 20, 30, None],
-    "min_samples_split": [2, 5, 10],
-    "min_samples_leaf": [1, 2, 4]
-}
+# param_grid = {
+#     "n_estimators": [100, 200, 300],
+#     "max_depth": [10, 20, 30, None],
+#     "min_samples_split": [2, 5, 10],
+#     "min_samples_leaf": [1, 2, 4]
+# }
 
-group_kfold = GroupKFold(n_splits=5)
-groups = feature_df.iloc[train_idx]["engine_id"]
+# group_kfold = GroupKFold(n_splits=5)
+# groups = feature_df.iloc[train_idx]["engine_id"]
 
-random_search = RandomizedSearchCV(
-    estimator=RandomForestRegressor(
-        random_state=42,
-        n_jobs=1
-    ),
-    param_distributions=param_grid,
-    n_iter=20,
-    scoring="neg_mean_absolute_error",
-    cv=group_kfold,
-    random_state=42,
-    n_jobs=-1,
-    verbose=2
-)
+# random_search = RandomizedSearchCV(
+#     estimator=RandomForestRegressor(
+#         random_state=42,
+#         n_jobs=1
+#     ),
+#     param_distributions=param_grid,
+#     n_iter=20,
+#     scoring="neg_mean_absolute_error",
+#     cv=group_kfold,
+#     random_state=42,
+#     n_jobs=-1,
+#     verbose=2
+# )
 
-# STEP 1: Train and tune
-random_search.fit(X_train, y_train, groups=groups)
+# # STEP 1: Train and tune
+# random_search.fit(X_train, y_train, groups=groups)
 
-# STEP 2: Best parameters
-print("Best Parameters:")
-print(random_search.best_params_)
+# # STEP 2: Best parameters
+# print("Best Parameters:")
+# print(random_search.best_params_)
 
-print("Best Cross-Validation MAE:")
-print(-random_search.best_score_)
+# print("Best Cross-Validation MAE:")
+# print(-random_search.best_score_)
 
 # STEP 3: Evaluate tuned model
-best_model = random_search.best_estimator_
-y_tuned_pred = best_model.predict(X_val)
+#  best_model = random_search.best_estimator_
+# y_tuned_pred = best_model.predict(X_val)
 
-tuned_mae = mean_absolute_error(y_val, y_tuned_pred)
-tuned_rmse = np.sqrt(mean_squared_error(y_val, y_tuned_pred))
-tuned_r2 = r2_score(y_val, y_tuned_pred)
+# tuned_mae = mean_absolute_error(y_val, y_tuned_pred)
+# tuned_rmse = np.sqrt(mean_squared_error(y_val, y_tuned_pred))
+# tuned_r2 = r2_score(y_val, y_tuned_pred)
 
-print("\nTuned Model Results")
-print("MAE:", tuned_mae)
-print("RMSE:", tuned_rmse)
-print("R2 Score:", tuned_r2)
+# print("\nTuned Model Results")
+# print("MAE:", tuned_mae)
+# print("RMSE:", tuned_rmse)
+# print("R2 Score:", tuned_r2)
 
 # STEP 4: Save model
+# import joblib
+# joblib.dump(best_model, "best_random_forest.pkl")
+# print("Model saved successfully!")
+
+# Load NASA official test dataset
+# Load previously trained model
 import joblib
-joblib.dump(best_model, "best_random_forest.pkl")
-print("Model saved successfully!")
+
+best_model = joblib.load("best_random_forest.pkl")
+
+print("Tuned model loaded successfully!")
+
+test_df = pd.read_csv(
+    "data/raw/test_FD001.txt",
+    sep=r"\s+",
+    header=None
+)
+
+# Assign column names
+# Assign original NASA dataset column names
+columns = (
+    ["engine_id", "cycle", "setting_1", "setting_2", "setting_3"]
+    + [f"sensor_{i}" for i in range(1, 22)]
+)
+
+test_df.columns = columns
+print("Test dataset shape:", test_df.shape)
+print(test_df.head())
+
+# Step 1: Remove constant columns
+constant_cols = [
+    "setting_3",
+    "sensor_1",
+    "sensor_5",
+    "sensor_10",
+    "sensor_16",
+    "sensor_18",
+    "sensor_19"
+]
+
+test_model_df = test_df.drop(columns=constant_cols).copy()
+
+
+# Step 2: Sort data by engine and cycle
+test_model_df = test_model_df.sort_values(
+    by=["engine_id", "cycle"]
+).reset_index(drop=True)
+
+
+# Step 3: Select remaining sensors
+test_sensor_cols = [
+    col for col in test_model_df.columns
+    if col.startswith("sensor_")
+]
+
+
+# Step 4: Create rolling features
+test_feature_df = test_model_df.copy()
+
+for sensor in test_sensor_cols:
+
+    test_feature_df[f"{sensor}_mean_10"] = (
+        test_feature_df.groupby("engine_id")[sensor]
+        .transform(lambda x: x.rolling(window=10, min_periods=1).mean())
+    )
+
+    test_feature_df[f"{sensor}_std_10"] = (
+        test_feature_df.groupby("engine_id")[sensor]
+        .transform(lambda x: x.rolling(window=10, min_periods=1).std())
+        .fillna(0)
+    )
+
+
+# Step 5: Check results
+print("Test model shape:", test_model_df.shape)
+print("Test feature shape:", test_feature_df.shape)
+print("Missing values:", test_feature_df.isnull().sum().sum())
+
+# Get the last cycle of each engine
+test_last = test_feature_df.groupby("engine_id").tail(1)
+
+print("Last cycle data shape:", test_last.shape)
+# Remove engine_id because it was not used during training
+X_test = test_last.drop(columns=["engine_id"])
+
+# Ensure exactly the same feature order as training
+X_test = X_test[X_train.columns]
+
+print("X_test shape:", X_test.shape)
+# Predict remaining useful life
+test_predictions = best_model.predict(X_test)
+
+print("First 10 RUL Predictions:")
+print(test_predictions[:10])
+# Load actual RUL values
+actual_rul = pd.read_csv(
+    "data/raw/RUL_FD001.txt",
+    sep=r"\s+",
+    header=None
+)
+
+actual_rul = actual_rul.iloc[:, 0].values
+
+print("Actual RUL shape:", actual_rul.shape)
+print("First 10 actual RUL values:")
+print(actual_rul[:10])
+
+# Cap actual RUL to match our training target
+actual_rul_capped = np.minimum(actual_rul, 125)
+
+# Evaluate against capped target
+test_mae = mean_absolute_error(
+    actual_rul_capped,
+    test_predictions
+)
+
+test_rmse = np.sqrt(mean_squared_error(
+    actual_rul_capped,
+    test_predictions
+))
+
+test_r2 = r2_score(
+    actual_rul_capped,
+    test_predictions
+)
+
+print("\nOfficial Test Results - Capped RUL")
+print("MAE:", test_mae)
+print("RMSE:", test_rmse)
+print("R2 Score:", test_r2)
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(8, 6))
+
+plt.scatter(
+    actual_rul_capped,
+    test_predictions,
+    alpha=0.7
+)
+
+plt.plot(
+    [0, 125],
+    [0, 125],
+    "r--"
+)
+
+plt.xlabel("Actual RUL")
+plt.ylabel("Predicted RUL")
+plt.title("NASA Official Test: Actual vs Predicted RUL")
+plt.grid(alpha=0.3)
+
+plt.show()
