@@ -1,3 +1,5 @@
+from sklearn.model_selection import RandomizedSearchCV, GroupKFold
+from sklearn.ensemble import RandomForestRegressor
 import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.model_selection import GroupShuffleSplit
@@ -377,12 +379,12 @@ X_val = X.iloc[val_idx]
 y_train = y.iloc[train_idx]
 y_val = y.iloc[val_idx]
 
-print("Training shape:", X_train.shape)
-print("Validation shape:", X_val.shape)
+# print("Training shape:", X_train.shape)
+# print("Validation shape:", X_val.shape)
 
 print(
-    "Training engines:",
-    feature_df.iloc[train_idx]["engine_id"].nunique()
+  "Training engines:",
+   feature_df.iloc[train_idx]["engine_id"].nunique()
 )
 
 print(
@@ -402,7 +404,7 @@ model = RandomForestRegressor(
 
 model.fit(X_train, y_train)
 
-print("Random Forest training completed!")
+# print("Random Forest training completed!")
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import numpy as np
 
@@ -414,9 +416,9 @@ mae = mean_absolute_error(y_val, y_pred)
 rmse = np.sqrt(mean_squared_error(y_val, y_pred))
 r2 = r2_score(y_val, y_pred)
 
-print("MAE:", mae)
-print("RMSE:", rmse)
-print("R2 Score:", r2)
+# print("MAE:", mae)
+# print("RMSE:", rmse)
+# print("R2 Score:", r2)
 
 plt.figure(figsize=(8, 6))
 
@@ -433,4 +435,133 @@ plt.xlabel("Actual RUL")
 plt.ylabel("Predicted RUL")
 plt.title("Actual vs Predicted RUL - Random Forest")
 
-plt.show()
+# plt.show()
+
+importance_df = pd.DataFrame({
+    "Feature": X_train.columns,
+    "Importance": model.feature_importances_
+})
+
+importance_df = importance_df.sort_values(
+    by="Importance",
+    ascending=False
+)
+
+print(importance_df.head(15))
+
+# Next step: Visualize feature importance
+# Let's create a professional horizontal bar chart. This will be useful in your project report and final dashboard.
+top_features = importance_df.head(15).sort_values(
+    by="Importance",
+    ascending=True
+)
+
+plt.figure(figsize=(10, 7))
+
+plt.barh(
+    top_features["Feature"],
+    top_features["Importance"]
+)
+
+plt.xlabel("Feature Importance")
+plt.ylabel("Features")
+plt.title("Top 15 Feature Importances - Random Forest")
+
+plt.tight_layout()
+# plt.show()
+
+from sklearn.inspection import permutation_importance
+
+# perm_result = permutation_importance(
+#     model,
+#     X_val,
+#     y_val,
+#     n_repeats=5,
+#     random_state=42,
+#     scoring="neg_mean_absolute_error",
+#     n_jobs=-1
+# )
+
+# perm_df = pd.DataFrame({
+#     "Feature": X_val.columns,
+#     "Importance": perm_result.importances_mean
+# })
+
+# perm_df = perm_df.sort_values(
+#     by="Importance",
+#     ascending=False
+# )
+
+# # print("\nTop 15 Permutation Importances:")
+# # print(perm_df.head(15))
+
+# top_perm = perm_df.head(15).sort_values(
+#     by="Importance",
+#     ascending=True
+# )
+
+# plt.figure(figsize=(10, 7))
+
+# plt.barh(
+#     top_perm["Feature"],
+#     top_perm["Importance"]
+# )
+
+# plt.xlabel("Increase in MAE (cycles)")
+# plt.ylabel("Features")
+# plt.title("Top 15 Permutation Feature Importances")
+
+# plt.tight_layout()
+# plt.show()
+
+param_grid = {
+    "n_estimators": [100, 200, 300],
+    "max_depth": [10, 20, 30, None],
+    "min_samples_split": [2, 5, 10],
+    "min_samples_leaf": [1, 2, 4]
+}
+
+group_kfold = GroupKFold(n_splits=5)
+groups = feature_df.iloc[train_idx]["engine_id"]
+
+random_search = RandomizedSearchCV(
+    estimator=RandomForestRegressor(
+        random_state=42,
+        n_jobs=1
+    ),
+    param_distributions=param_grid,
+    n_iter=20,
+    scoring="neg_mean_absolute_error",
+    cv=group_kfold,
+    random_state=42,
+    n_jobs=-1,
+    verbose=2
+)
+
+# STEP 1: Train and tune
+random_search.fit(X_train, y_train, groups=groups)
+
+# STEP 2: Best parameters
+print("Best Parameters:")
+print(random_search.best_params_)
+
+print("Best Cross-Validation MAE:")
+print(-random_search.best_score_)
+
+# STEP 3: Evaluate tuned model
+best_model = random_search.best_estimator_
+y_tuned_pred = best_model.predict(X_val)
+
+tuned_mae = mean_absolute_error(y_val, y_tuned_pred)
+tuned_rmse = np.sqrt(mean_squared_error(y_val, y_tuned_pred))
+tuned_r2 = r2_score(y_val, y_tuned_pred)
+
+print("\nTuned Model Results")
+print("MAE:", tuned_mae)
+print("RMSE:", tuned_rmse)
+print("R2 Score:", tuned_r2)
+
+# STEP 4: Save model
+import joblib
+joblib.dump(best_model, "best_random_forest.pkl")
+print("Model saved successfully!")
