@@ -694,23 +694,49 @@ print("RMSE:", test_rmse)
 print("R2 Score:", test_r2)
 import matplotlib.pyplot as plt
 
-plt.figure(figsize=(8, 6))
+# plt.figure(figsize=(8, 6))
 
-plt.scatter(
-    actual_rul_capped,
-    test_predictions,
-    alpha=0.7
+# plt.scatter(
+#     actual_rul_capped,
+#     test_predictions,
+#     alpha=0.7
+# )
+
+# plt.plot(
+#     [0, 125],
+#     [0, 125],
+#     "r--"
+# )
+
+# plt.xlabel("Actual RUL")
+# plt.ylabel("Predicted RUL")
+# plt.title("NASA Official Test: Actual vs Predicted RUL")
+# plt.grid(alpha=0.3)
+
+# plt.show()
+
+error_df = pd.DataFrame({
+    "Engine_ID": test_last["engine_id"].values,
+    "Actual_RUL": actual_rul_capped,
+    "Predicted_RUL": test_predictions
+})
+
+error_df["Absolute_Error"] = abs(
+    error_df["Actual_RUL"] - error_df["Predicted_RUL"]
 )
 
-plt.plot(
-    [0, 125],
-    [0, 125],
-    "r--"
+error_df = error_df.sort_values(
+    by="Absolute_Error",
+    ascending=False
 )
 
-plt.xlabel("Actual RUL")
-plt.ylabel("Predicted RUL")
-plt.title("NASA Official Test: Actual vs Predicted RUL")
-plt.grid(alpha=0.3)
+# print("Top 10 engines with highest prediction errors:")
+# print(error_df.head(10))
+# Save official test predictions
 
-plt.show()
+error_df.to_csv(
+    "official_test_predictions.csv",
+    index=False
+)
+
+print("Test predictions saved successfully!")
